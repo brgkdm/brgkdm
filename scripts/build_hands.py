@@ -12,12 +12,13 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 PITCH, SIZE = 5, 4              # cell spacing and cell size, in px
 STEP_SECONDS = 0.35             # time the graph takes to move by one week
 # Tones in hands.txt: 1 is deep shadow, 9 is full light. They shape the hands.
-# Every tone is one green at a different opacity over the black background.
-TONES = dict(zip("123456789", (0.22, 0.28, 0.35, 0.43, 0.53, 0.64, 0.76, 0.89, 1)))
-HAND = "#31bf65"
+BASE = {
+    "1": "#05210f", "2": "#083018", "3": "#0b4020", "4": "#0f5229", "5": "#146633",
+    "6": "#197b3e", "7": "#1f914a", "8": "#27a857", "9": "#31bf65",
+}
+# Active days skip the darkest tones and dim in the shadows, so the outline stays clean.
+SHADOW = {"3": 0.62, "4": 0.48, "5": 0.32, "6": 0.16}
 LEVEL = {1: "#5df27f", 2: "#8dffa6", 3: "#c0ffce", 4: "#ffffff"}
-# Active days skip the darkest tone and fade in the shadows, so the outline stays clean.
-GLOW = {"2": 0.35, "3": 0.45, "4": 0.58, "5": 0.72, "6": 0.86, "7": 1, "8": 1, "9": 1}
 
 
 def fetch_days(user):
@@ -47,13 +48,16 @@ def build(user, days):
     cols = len(rows[0])
     width, height = cols * PITCH, len(rows) * PITCH
 
-    shades = {k: "" for k in TONES}
+    shades = {k: "" for k in BASE}
     for y, line in enumerate(rows):
         for x, c in enumerate(line):
             if c in shades:
                 shades[c] += cell(x, y)
-    hands = "".join(f'<path opacity="{TONES[k]}" d="{d}"/>' for k, d in shades.items())
-    glow = "".join(f'<path opacity="{o}" d="{shades[k]}"/>' for k, o in GLOW.items())
+    hands = "".join(f'<path fill="{BASE[k]}" d="{d}"/>' for k, d in shades.items())
+    clip = "".join(d for k, d in shades.items() if k > "2")
+    shadow = "".join(
+        f'<path opacity="{o}" d="{shades[k]}"/>' for k, o in SHADOW.items()
+    )
 
     first = min(days)
     weeks = (max(days) - first).days // 7 + 1
@@ -77,10 +81,11 @@ def build(user, days):
 @keyframes flow{{to{{transform:translateX({span}px)}}}}
 @media (prefers-reduced-motion:reduce){{.flow{{animation:none}}}}
 </style>
-<defs><mask id="hands" maskUnits="userSpaceOnUse" x="0" y="0" width="{width}" height="{height}" fill="#fff">{glow}</mask><g id="year">{year}</g></defs>
+<defs><clipPath id="hands"><path d="{clip}"/></clipPath><g id="year">{year}</g></defs>
 <rect width="{width}" height="{height}" rx="6" fill="#000"/>
-<g fill="{HAND}">{hands}</g>
-<g mask="url(#hands)"><g class="flow">{copies}</g></g>
+{hands}
+<g clip-path="url(#hands)"><g class="flow">{copies}</g></g>
+{shadow}
 </svg>
 '''
 
